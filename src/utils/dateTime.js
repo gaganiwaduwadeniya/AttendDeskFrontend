@@ -1,4 +1,4 @@
-export const APP_TIMEZONE = import.meta.env.VITE_APP_TIMEZONE || 'Asia/Colombo';
+export const APP_TIMEZONE = import.meta.env?.VITE_APP_TIMEZONE || 'Asia/Colombo';
 
 export function formatTimeInColombo(isoString) {
   if (!isoString) return '—';
