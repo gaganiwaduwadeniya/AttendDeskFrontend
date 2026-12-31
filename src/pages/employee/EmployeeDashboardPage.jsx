@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { CalendarClock, Clock, History, LogIn, LogOut } from 'lucide-react';
 import {
   checkInRequest,
   checkOutRequest,
@@ -8,6 +9,7 @@ import { getApiErrorMessage } from '../../api/client.js';
 import { AppShell } from '../../components/AppShell.jsx';
 import { FeedbackBanner } from '../../components/FeedbackBanner.jsx';
 import { ForcePasswordChangeModal } from '../../components/ForcePasswordChangeModal.jsx';
+import { StatusBadge } from '../../components/StatusBadge.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import {
   APP_TIMEZONE,
@@ -97,8 +99,8 @@ export function EmployeeDashboardPage() {
         onSuccess={() => setFeedback('Password updated successfully. Welcome to your dashboard!')}
       />
       <div className="space-y-6">
-        <FeedbackBanner type="error" message={error} />
-        <FeedbackBanner type="success" message={feedback} />
+        <FeedbackBanner type="error" message={error} onDismiss={() => setError('')} />
+        <FeedbackBanner type="success" message={feedback} onDismiss={() => setFeedback('')} />
 
         {mustChangePassword ? (
           <div className="rounded-xl border border-slate-200 bg-white p-8 text-center">
@@ -117,16 +119,30 @@ export function EmployeeDashboardPage() {
         ) : data ? (
           <>
             {/* Dominant check-in/check-out anchor */}
-            <section className="rounded-xl border border-slate-200 bg-white p-6 sm:p-8">
+            <section
+              className={`rounded-xl border p-6 shadow-xs transition-colors sm:p-8 ${
+                data.isCheckedIn
+                  ? 'border-emerald-200 bg-gradient-to-br from-emerald-50/40 via-white to-white'
+                  : 'border-slate-200 bg-white'
+              }`}
+            >
               <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                  <p className="text-xs font-medium text-slate-500">
-                    {formatWorkDate(data.workDate)}
-                    {' · '}
-                    <span className="font-mono tabular-nums">{clockLabel}</span>
-                  </p>
-                  <h2 className="mt-2 text-2xl font-semibold tracking-tight text-slate-900">
-                    {data.isCheckedIn ? 'Currently checked in' : 'Not checked in'}
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <p className="text-xs font-medium text-slate-500">
+                      {formatWorkDate(data.workDate)}
+                      {' · '}
+                      <span className="font-mono tabular-nums">{clockLabel}</span>
+                    </p>
+                    <StatusBadge
+                      variant={data.isCheckedIn ? 'success' : 'neutral'}
+                      pulse={data.isCheckedIn}
+                    >
+                      {data.isCheckedIn ? 'Active session' : 'Off clock'}
+                    </StatusBadge>
+                  </div>
+                  <h2 className="mt-2.5 text-2xl font-semibold tracking-tight text-slate-900">
+                    {data.isCheckedIn ? 'Currently checked in' : 'Ready to start your day?'}
                   </h2>
                   <p className="mt-1.5 text-sm text-slate-600">
                     {data.isCheckedIn && data.openSession
@@ -139,48 +155,77 @@ export function EmployeeDashboardPage() {
                   type="button"
                   onClick={handleToggleAttendance}
                   disabled={submitting}
-                  className={`min-h-14 w-full rounded-xl px-10 py-4 text-base font-semibold text-white transition-colors sm:w-auto sm:min-w-52 disabled:cursor-not-allowed disabled:opacity-60 whitespace-nowrap ${
+                  className={`inline-flex min-h-14 w-full items-center justify-center gap-2.5 rounded-xl px-8 py-4 text-base font-semibold text-white shadow-xs transition-colors sm:w-auto sm:min-w-52 disabled:cursor-not-allowed disabled:opacity-60 whitespace-nowrap ${
                     data.isCheckedIn
                       ? 'bg-red-700 hover:bg-red-800'
                       : 'bg-blue-700 hover:bg-blue-800'
                   }`}
                 >
-                  {submitting
-                    ? 'Saving...'
-                    : data.isCheckedIn
-                      ? 'Check Out'
-                      : 'Check In'}
+                  {data.isCheckedIn ? (
+                    <LogOut className="h-5 w-5 shrink-0" aria-hidden="true" />
+                  ) : (
+                    <LogIn className="h-5 w-5 shrink-0" aria-hidden="true" />
+                  )}
+                  <span>
+                    {submitting
+                      ? 'Saving...'
+                      : data.isCheckedIn
+                        ? 'Check Out'
+                        : 'Check In'}
+                  </span>
                 </button>
               </div>
 
               <div className="mt-8 grid grid-cols-1 gap-4 border-t border-slate-200 pt-6 sm:grid-cols-3">
-                <div>
-                  <p className="text-xs text-slate-500">Today’s completed total</p>
-                  <p className="mt-1 font-mono text-2xl font-semibold text-slate-900 tabular-nums">
-                    {data.totalFormatted}
-                  </p>
+                <div className="flex items-start gap-3">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-700">
+                    <Clock className="h-4 w-4" aria-hidden="true" />
+                  </div>
+                  <div>
+                    <p className="text-xs text-slate-500">Today’s completed total</p>
+                    <p className="mt-0.5 font-mono text-2xl font-semibold text-slate-900 tabular-nums">
+                      {data.totalFormatted}
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <p className="text-xs text-slate-500">Sessions today</p>
-                  <p className="mt-1 font-mono text-2xl font-semibold text-slate-900 tabular-nums">
-                    {data.sessions.length}
-                  </p>
+                <div className="flex items-start gap-3">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-700">
+                    <History className="h-4 w-4" aria-hidden="true" />
+                  </div>
+                  <div>
+                    <p className="text-xs text-slate-500">Sessions today</p>
+                    <p className="mt-0.5 font-mono text-2xl font-semibold text-slate-900 tabular-nums">
+                      {data.sessions.length}
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <p className="text-xs text-slate-500">Status</p>
-                  <p
-                    className={`mt-1 text-base font-semibold ${
-                      data.isCheckedIn ? 'text-emerald-700' : 'text-slate-700'
+                <div className="flex items-start gap-3">
+                  <div
+                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
+                      data.isCheckedIn
+                        ? 'bg-emerald-50 text-emerald-700'
+                        : 'bg-slate-100 text-slate-600'
                     }`}
                   >
-                    {data.isCheckedIn ? 'Checked in' : 'Checked out'}
-                  </p>
+                    <CalendarClock className="h-4 w-4" aria-hidden="true" />
+                  </div>
+                  <div>
+                    <p className="text-xs text-slate-500">Status</p>
+                    <div className="mt-1.5">
+                      <StatusBadge
+                        variant={data.isCheckedIn ? 'success' : 'neutral'}
+                        pulse={data.isCheckedIn}
+                      >
+                        {data.isCheckedIn ? 'Checked in' : 'Checked out'}
+                      </StatusBadge>
+                    </div>
+                  </div>
                 </div>
               </div>
             </section>
 
             {/* Today's sessions */}
-            <section className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+            <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
               <div className="border-b border-slate-200 px-6 py-4">
                 <h3 className="text-base font-semibold text-slate-900">Today’s sessions</h3>
                 <p className="mt-0.5 text-xs text-slate-500">
@@ -189,7 +234,10 @@ export function EmployeeDashboardPage() {
               </div>
 
               {data.sessions.length === 0 ? (
-                <div className="px-6 py-10 text-center">
+                <div className="px-6 py-12 text-center">
+                  <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-500">
+                    <Clock className="h-5 w-5" aria-hidden="true" />
+                  </div>
                   <p className="text-sm font-medium text-slate-900">No sessions recorded today</p>
                   <p className="mt-1 text-sm text-slate-500">
                     Click Check In above to start your first session for {formatWorkDate(data.workDate)}.
@@ -220,18 +268,17 @@ export function EmployeeDashboardPage() {
                             {session.checkOut ? formatTimeInColombo(session.checkOut) : '—'}
                           </td>
                           <td className="px-6 py-3.5">
-                            <span
-                              className={
-                                session.status === 'open'
-                                  ? 'font-medium text-amber-700'
-                                  : 'font-medium text-emerald-700'
-                              }
-                            >
-                              {session.status === 'open' ? 'Open' : 'Closed'}
-                            </span>
-                            {session.closedBy === 'deactivation' && (
-                              <span className="text-xs text-slate-500"> · Closed by admin</span>
-                            )}
+                            <div className="flex flex-wrap items-center gap-2">
+                              <StatusBadge
+                                variant={session.status === 'open' ? 'warning' : 'success'}
+                                pulse={session.status === 'open'}
+                              >
+                                {session.status === 'open' ? 'Open' : 'Closed'}
+                              </StatusBadge>
+                              {session.closedBy === 'deactivation' && (
+                                <span className="text-xs text-slate-500">Closed by admin</span>
+                              )}
+                            </div>
                           </td>
                           <td className="px-6 py-3.5 text-right font-mono font-medium text-slate-900 tabular-nums whitespace-nowrap">
                             {session.durationFormatted}

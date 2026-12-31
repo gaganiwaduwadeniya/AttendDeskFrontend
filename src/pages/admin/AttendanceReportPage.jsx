@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Download } from 'lucide-react';
+import { Download, FileBarChart } from 'lucide-react';
 import {
   Bar,
   BarChart,
@@ -18,6 +18,7 @@ import {
 import { getApiErrorMessage } from '../../api/client.js';
 import { AppShell } from '../../components/AppShell.jsx';
 import { FeedbackBanner } from '../../components/FeedbackBanner.jsx';
+import { StatusBadge } from '../../components/StatusBadge.jsx';
 import {
   APP_TIMEZONE,
   formatLkr,
@@ -55,8 +56,13 @@ export function AttendanceReportPage() {
         }
 
         if (!active) return;
+        collected.sort((a, b) =>
+          String(a.employeeId || '').localeCompare(String(b.employeeId || ''), undefined, {
+            numeric: true,
+            sensitivity: 'base',
+          })
+        );
         setEmployees(collected);
-        setSelectedEmployeeId((prev) => prev || collected[0]?._id || '');
       } catch (err) {
         if (!active) return;
         setError(getApiErrorMessage(err, 'Could not load employee list.'));
@@ -94,7 +100,11 @@ export function AttendanceReportPage() {
   }, []);
 
   useEffect(() => {
-    if (!selectedEmployeeId) return;
+    if (!selectedEmployeeId) {
+      setReport(null);
+      setSearchParams({ month }, { replace: true });
+      return;
+    }
     setSearchParams({ employeeId: selectedEmployeeId, month }, { replace: true });
     loadReport(selectedEmployeeId, month);
   }, [selectedEmployeeId, month, loadReport, setSearchParams]);
@@ -153,10 +163,10 @@ export function AttendanceReportPage() {
       }
     >
       <div className="space-y-6">
-        <FeedbackBanner type="error" message={error} />
+        <FeedbackBanner type="error" message={error} onDismiss={() => setError('')} />
 
         {/* Employee and month pickers */}
-        <section className="grid grid-cols-1 gap-4 rounded-xl border border-slate-200 bg-white p-5 sm:grid-cols-2 lg:max-w-2xl">
+        <section className="grid grid-cols-1 gap-4 rounded-xl border border-slate-200 bg-white p-5 shadow-xs sm:grid-cols-2 lg:max-w-2xl">
           <div>
             <label htmlFor="report-employee" className="block text-sm font-medium text-slate-700">
               Employee
@@ -171,12 +181,15 @@ export function AttendanceReportPage() {
               {employees.length === 0 ? (
                 <option value="">No employees available</option>
               ) : (
-                employees.map((employee) => (
-                  <option key={employee._id} value={employee._id}>
-                    {employee.fullName} ({employee.employeeId})
-                    {employee.isActive ? '' : ' — Inactive'}
-                  </option>
-                ))
+                <>
+                  <option value="">Select an employee</option>
+                  {employees.map((employee) => (
+                    <option key={employee._id} value={employee._id}>
+                      {employee.fullName} ({employee.employeeId})
+                      {employee.isActive ? '' : ' — Inactive'}
+                    </option>
+                  ))}
+                </>
               )}
             </select>
           </div>
@@ -202,7 +215,10 @@ export function AttendanceReportPage() {
             <div className="h-10 w-full animate-pulse rounded bg-slate-100" />
           </div>
         ) : !report ? (
-          <div className="rounded-xl border border-slate-200 bg-white px-6 py-12 text-center">
+          <div className="rounded-xl border border-slate-200 bg-white px-6 py-12 text-center shadow-xs">
+            <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-500">
+              <FileBarChart className="h-5 w-5" aria-hidden="true" />
+            </div>
             <p className="text-base font-medium text-slate-900">Select an employee to view report</p>
             <p className="mt-1 text-sm text-slate-500">
               Monthly sessions and total hours will appear here.
@@ -211,23 +227,18 @@ export function AttendanceReportPage() {
         ) : (
           <>
             {/* Employee summary + estimated gross pay */}
-            <section className="rounded-xl border border-slate-200 bg-white p-6">
+            <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
               <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                 <div>
-                  <p className="font-mono text-xs text-slate-500 tabular-nums">
-                    {report.employee.employeeId}
-                    {' · '}
-                    <span
-                      className={
-                        report.employee.isActive
-                          ? 'font-sans font-medium text-emerald-700'
-                          : 'font-sans font-medium text-red-700'
-                      }
-                    >
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="font-mono text-xs text-slate-500 tabular-nums">
+                      {report.employee.employeeId}
+                    </p>
+                    <StatusBadge variant={report.employee.isActive ? 'success' : 'danger'}>
                       {report.employee.isActive ? 'Active' : 'Inactive'}
-                    </span>
-                  </p>
-                  <h2 className="mt-1 text-xl font-semibold text-slate-900">
+                    </StatusBadge>
+                  </div>
+                  <h2 className="mt-1.5 text-xl font-semibold text-slate-900">
                     {report.employee.fullName}
                   </h2>
                   <p className="mt-0.5 text-sm text-slate-600">
@@ -314,14 +325,17 @@ export function AttendanceReportPage() {
 
             {/* Daily breakdown table */}
             {report.days.length === 0 ? (
-              <div className="rounded-xl border border-slate-200 bg-white px-6 py-12 text-center">
+              <div className="rounded-xl border border-slate-200 bg-white px-6 py-12 text-center shadow-xs">
+                <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-500">
+                  <FileBarChart className="h-5 w-5" aria-hidden="true" />
+                </div>
                 <p className="text-base font-medium text-slate-900">No attendance records</p>
                 <p className="mt-1 text-sm text-slate-500">
                   {report.employee.fullName} has no sessions recorded for {formatMonthLabel(report.month)}.
                 </p>
               </div>
             ) : (
-              <section className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+              <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-sm">
                     <thead className="border-b border-slate-200 bg-slate-50 text-xs font-medium text-slate-600">
@@ -353,15 +367,15 @@ export function AttendanceReportPage() {
                                     {session.checkOut ? formatTimeInColombo(session.checkOut) : 'Open'}
                                   </span>
                                   <span aria-hidden="true" className="text-slate-300">·</span>
-                                  <span
-                                    className={`font-mono tabular-nums ${
-                                      session.status === 'open'
-                                        ? 'font-medium text-amber-700'
-                                        : 'text-slate-600'
-                                    }`}
-                                  >
-                                    {session.durationFormatted}
-                                  </span>
+                                  {session.status === 'open' ? (
+                                    <StatusBadge variant="warning" pulse>
+                                      {session.durationFormatted}
+                                    </StatusBadge>
+                                  ) : (
+                                    <span className="font-mono text-slate-600 tabular-nums">
+                                      {session.durationFormatted}
+                                    </span>
+                                  )}
                                   {session.closedBy === 'deactivation' && (
                                     <span className="text-slate-500">(Closed on deactivation)</span>
                                   )}

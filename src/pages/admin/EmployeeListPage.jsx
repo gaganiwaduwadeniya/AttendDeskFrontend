@@ -11,6 +11,7 @@ import { getApiErrorMessage } from '../../api/client.js';
 import { AppShell } from '../../components/AppShell.jsx';
 import { ConfirmDialog } from '../../components/ConfirmDialog.jsx';
 import { FeedbackBanner } from '../../components/FeedbackBanner.jsx';
+import { StatusBadge } from '../../components/StatusBadge.jsx';
 import { TempPasswordModal } from '../../components/TempPasswordModal.jsx';
 
 const STATUS_TABS = [
@@ -116,8 +117,8 @@ export function EmployeeListPage() {
       }
     >
       <div className="space-y-5">
-        <FeedbackBanner type="error" message={error} />
-        <FeedbackBanner type="success" message={feedback} />
+        <FeedbackBanner type="error" message={error} onDismiss={() => setError('')} />
+        <FeedbackBanner type="success" message={feedback} onDismiss={() => setFeedback('')} />
 
         {/* Search and segmented status filter */}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -162,7 +163,7 @@ export function EmployeeListPage() {
         </div>
 
         {/* Employee table */}
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
           {loading ? (
             <div className="space-y-3 p-6">
               <div className="h-9 w-full animate-pulse rounded bg-slate-100" />
@@ -220,35 +221,35 @@ export function EmployeeListPage() {
                         <span className="text-slate-500">{employee.designation}</span>
                       </td>
                       <td className="px-5 py-3.5 whitespace-nowrap">
-                        <span
-                          className={`text-xs font-medium ${
-                            employee.isActive ? 'text-emerald-700' : 'text-red-700'
-                          }`}
-                        >
-                          {employee.isActive ? 'Active' : 'Inactive'}
-                        </span>
-                        {employee.isActive && employee.mustChangePassword && (
-                          <span className="text-xs text-amber-700"> · Temp password</span>
-                        )}
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <StatusBadge variant={employee.isActive ? 'success' : 'danger'}>
+                            {employee.isActive ? 'Active' : 'Inactive'}
+                          </StatusBadge>
+                          {employee.isActive && employee.mustChangePassword && (
+                            <StatusBadge variant="warning" dot={false}>
+                              Temp password
+                            </StatusBadge>
+                          )}
+                        </div>
                       </td>
                       <td className="px-5 py-3.5 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center gap-3 text-xs font-medium">
+                        <div className="inline-flex items-center gap-1 text-xs font-medium">
                           <Link
                             to={`/admin/employees/${employee._id}`}
-                            className="text-slate-700 hover:text-blue-700"
+                            className="rounded-md px-2 py-1 text-slate-700 transition-colors hover:bg-slate-100 hover:text-blue-700"
                           >
                             View
                           </Link>
                           <Link
                             to={`/admin/employees/${employee._id}/edit`}
-                            className="text-slate-700 hover:text-blue-700"
+                            className="rounded-md px-2 py-1 text-slate-700 transition-colors hover:bg-slate-100 hover:text-blue-700"
                           >
                             Edit
                           </Link>
                           <button
                             type="button"
                             onClick={() => setConfirmState({ type: 'reset', employee })}
-                            className="text-slate-700 hover:text-blue-700"
+                            className="rounded-md px-2 py-1 text-slate-700 transition-colors hover:bg-slate-100 hover:text-blue-700"
                           >
                             Reset password
                           </button>
@@ -256,7 +257,7 @@ export function EmployeeListPage() {
                             <button
                               type="button"
                               onClick={() => setConfirmState({ type: 'deactivate', employee })}
-                              className="text-red-700 hover:text-red-800"
+                              className="rounded-md px-2 py-1 text-red-700 transition-colors hover:bg-red-50 hover:text-red-800"
                             >
                               Deactivate
                             </button>
@@ -264,7 +265,7 @@ export function EmployeeListPage() {
                             <button
                               type="button"
                               onClick={() => setConfirmState({ type: 'activate', employee })}
-                              className="text-emerald-700 hover:text-emerald-800"
+                              className="rounded-md px-2 py-1 text-emerald-700 transition-colors hover:bg-emerald-50 hover:text-emerald-800"
                             >
                               Activate
                             </button>

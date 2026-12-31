@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
+import { CalendarDays } from 'lucide-react';
 import { fetchAttendanceHistoryRequest } from '../../api/attendance.api.js';
 import { getApiErrorMessage } from '../../api/client.js';
 import { AppShell } from '../../components/AppShell.jsx';
 import { FeedbackBanner } from '../../components/FeedbackBanner.jsx';
+import { StatusBadge } from '../../components/StatusBadge.jsx';
 import {
   APP_TIMEZONE,
   formatMonthLabel,
@@ -40,7 +42,7 @@ export function MyHistoryPage() {
       subtitle={`Review your daily sessions and monthly completed hours (${APP_TIMEZONE}).`}
     >
       <div className="space-y-6">
-        <div className="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-5 sm:flex-row sm:items-end sm:justify-between">
+        <div className="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-5 shadow-xs sm:flex-row sm:items-end sm:justify-between">
           <div>
             <label htmlFor="history-month" className="block text-sm font-medium text-slate-700">
               Select month
@@ -72,7 +74,7 @@ export function MyHistoryPage() {
           )}
         </div>
 
-        <FeedbackBanner type="error" message={error} />
+        <FeedbackBanner type="error" message={error} onDismiss={() => setError('')} />
 
         {loading ? (
           <div className="rounded-xl border border-slate-200 bg-white p-6 space-y-3">
@@ -81,14 +83,17 @@ export function MyHistoryPage() {
             <div className="h-10 w-full animate-pulse rounded bg-slate-200" />
           </div>
         ) : history && history.days.length === 0 ? (
-          <div className="rounded-xl border border-slate-200 bg-white px-6 py-12 text-center">
+          <div className="rounded-xl border border-slate-200 bg-white px-6 py-12 text-center shadow-xs">
+            <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-500">
+              <CalendarDays className="h-5 w-5" aria-hidden="true" />
+            </div>
             <p className="text-base font-medium text-slate-900">No attendance records</p>
             <p className="mt-1 text-sm text-slate-500">
               No check-in sessions were found for {formatMonthLabel(month)}.
             </p>
           </div>
         ) : history ? (
-          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <thead className="border-b border-slate-200 bg-slate-50 text-xs font-medium text-slate-600">
@@ -117,15 +122,15 @@ export function MyHistoryPage() {
                                 {session.checkOut ? formatTimeInColombo(session.checkOut) : 'Open'}
                               </span>
                               <span aria-hidden="true" className="text-slate-300">·</span>
-                              <span
-                                className={`font-mono tabular-nums ${
-                                  session.status === 'open'
-                                    ? 'font-medium text-amber-700'
-                                    : 'text-slate-600'
-                                }`}
-                              >
-                                {session.durationFormatted}
-                              </span>
+                              {session.status === 'open' ? (
+                                <StatusBadge variant="warning" pulse>
+                                  {session.durationFormatted}
+                                </StatusBadge>
+                              ) : (
+                                <span className="font-mono text-slate-600 tabular-nums">
+                                  {session.durationFormatted}
+                                </span>
+                              )}
                               {session.closedBy === 'deactivation' && (
                                 <span className="text-slate-500">(Closed on deactivation)</span>
                               )}
