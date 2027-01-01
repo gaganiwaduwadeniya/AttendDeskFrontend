@@ -9,7 +9,7 @@
     "build": "vite build",
     "preview": "vite preview --port=4173",
     "test": "node --test",
-    "lint": "node --input-type=module -e \"import fs from 'node:fs'; import path from 'node:path'; const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walk(path.join(d, e.name)) : /\\.(js|jsx)$/.test(e.name) ? [path.join(d, e.name)] : []); console.log('Frontend files found:', walk('src').length);\""
+    "lint": "oxlint --deny-warnings src tests"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.1.4",
@@ -22,5 +22,9 @@
     "recharts": "^3.11.3",
     "tailwindcss": "^4.1.4",
     "vite": "^6.3.1"
+  },
+  "devDependencies": {
+    "oxlint": "1.80.0",
+    "jsdom": "30.0.1"
   }
 }
