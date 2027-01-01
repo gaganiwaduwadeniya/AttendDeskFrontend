@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useResource } from '../../hooks/useResource.js';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Download, FileBarChart } from 'lucide-react';
 import {
@@ -10,7 +11,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { listEmployeesRequest } from '../../api/employees.api.js';
+import { employeeOptionsRequest } from '../../api/employees.api.js';
 import {
   exportAttendanceReportRequest,
   fetchAttendanceReportRequest,
@@ -24,102 +25,54 @@ import {
   formatLkr,
   formatMonthLabel,
   formatTimeInColombo,
+  formatCheckout,
   formatWorkDate,
   getCurrentMonthInColombo,
 } from '../../utils/dateTime.js';
 
 export function AttendanceReportPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const [employees, setEmployees] = useState([]);
-  const [employeesLoading, setEmployeesLoading] = useState(true);
-  const [selectedEmployeeId, setSelectedEmployeeId] = useState(searchParams.get('employeeId') || '');
-  const [month, setMonth] = useState(searchParams.get('month') || getCurrentMonthInColombo());
-  const [report, setReport] = useState(null);
-  const [reportLoading, setReportLoading] = useState(false);
+  const selectedEmployeeId = searchParams.get('employeeId') || '';
+  const month = searchParams.get('month') ?? getCurrentMonthInColombo();
+  const download = useRef(null);
   const [exportingFormat, setExportingFormat] = useState('');
   const [error, setError] = useState('');
+  const options = useResource('employees', employeeOptionsRequest);
+  const employees = options.data || [];
+  const employeesLoading = options.loading;
+  const selected = employees.find(item => item._id === selectedEmployeeId);
+  const key = selected && month ? selectedEmployeeId + '/' + month : null;
+  const load = useCallback(() => fetchAttendanceReportRequest({
+    employeeId: selectedEmployeeId, month,
+  }), [selectedEmployeeId, month]);
+  const result = useResource(key, load);
+  const reportLoading = result.loading;
+  const report = result.data?.employee?._id === selectedEmployeeId && result.data?.month === month
+    ? result.data : null;
 
   useEffect(() => {
-    let active = true;
-    async function loadAllEmployees() {
-      setEmployeesLoading(true);
-      try {
-        const collected = [];
-        let currentPage = 1;
-        let totalPages = 1;
+    const controller = new AbortController();
+    download.current = controller;
+    return () => controller.abort();
+  }, [key]);
 
-        while (currentPage <= totalPages) {
-          const data = await listEmployeesRequest({ status: 'all', page: currentPage, limit: 100 });
-          collected.push(...data.items);
-          totalPages = data.pagination.totalPages;
-          currentPage += 1;
-        }
-
-        if (!active) return;
-        collected.sort((a, b) =>
-          String(a.employeeId || '').localeCompare(String(b.employeeId || ''), undefined, {
-            numeric: true,
-            sensitivity: 'base',
-          })
-        );
-        setEmployees(collected);
-      } catch (err) {
-        if (!active) return;
-        setError(getApiErrorMessage(err, 'Could not load employee list.'));
-      } finally {
-        if (active) setEmployeesLoading(false);
-      }
-    }
-
-    loadAllEmployees();
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  const loadReport = useCallback(async (employeeId, selectedMonth) => {
-    if (!employeeId || !selectedMonth) {
-      setReport(null);
-      return;
-    }
-
-    setReportLoading(true);
+  function select(employeeId, period) {
     setError('');
-    try {
-      const data = await fetchAttendanceReportRequest({
-        employeeId,
-        month: selectedMonth,
-      });
-      setReport(data);
-    } catch (err) {
-      setReport(null);
-      setError(getApiErrorMessage(err, 'Could not load attendance report.'));
-    } finally {
-      setReportLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (!selectedEmployeeId) {
-      setReport(null);
-      setSearchParams({ month }, { replace: true });
-      return;
-    }
-    setSearchParams({ employeeId: selectedEmployeeId, month }, { replace: true });
-    loadReport(selectedEmployeeId, month);
-  }, [selectedEmployeeId, month, loadReport, setSearchParams]);
+    setSearchParams(employeeId ? { employeeId, month: period } : { month: period }, { replace: true });
+  }
 
   async function handleExport(format) {
-    if (!report) return;
+    if (!report || reportLoading || exportingFormat || report.employee._id !== selectedEmployeeId || report.month !== month) return;
     setExportingFormat(format);
     setError('');
     try {
       await exportAttendanceReportRequest({
         employeeId: report.employee._id,
         month: report.month,
-        format,
+        format, signal: download.current.signal,
       });
     } catch (err) {
+      if (err.code === 'ERR_CANCELED') return;
       setError(getApiErrorMessage(err, `Could not export ${format.toUpperCase()} report.`));
     } finally {
       setExportingFormat('');
@@ -140,6 +93,7 @@ export function AttendanceReportPage() {
       actions={
         report ? (
           <div className="flex items-center gap-2">
+            <span className="hidden text-xs text-slate-600 md:inline">{report.employee.employeeId} · {report.month}</span>
             <button
               type="button"
               disabled={Boolean(exportingFormat)}
@@ -165,6 +119,17 @@ export function AttendanceReportPage() {
       <div className="space-y-6">
         <FeedbackBanner type="error" message={error} onDismiss={() => setError('')} />
 
+        {(options.error || result.error) && (
+          <div>
+            <FeedbackBanner message={options.error || result.error} />
+            <button type="button" className="mt-2 text-blue-700 underline" onClick={options.error ? options.retry : result.retry}>Retry</button>
+          </div>
+        )}
+        {result.data && !report && <FeedbackBanner message="Report did not match the selection. Please reselect." />}
+        {!employeesLoading && selectedEmployeeId && !selected && !options.error && (
+          <FeedbackBanner message="This employee is unavailable. Choose another employee." />
+        )}
+
         {/* Employee and month pickers */}
         <section className="grid grid-cols-1 gap-4 rounded-xl border border-slate-200 bg-white p-5 shadow-xs sm:grid-cols-2 lg:max-w-2xl">
           <div>
@@ -174,9 +139,9 @@ export function AttendanceReportPage() {
             <select
               id="report-employee"
               value={selectedEmployeeId}
-              onChange={(e) => setSelectedEmployeeId(e.target.value)}
+              onChange={(e) => select(e.target.value, month)}
               disabled={employeesLoading || employees.length === 0}
-              className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20 disabled:bg-slate-100"
+              className="mt-1.5 min-w-0 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20 disabled:bg-slate-100"
             >
               {employees.length === 0 ? (
                 <option value="">No employees available</option>
@@ -202,8 +167,8 @@ export function AttendanceReportPage() {
               id="report-month"
               type="month"
               value={month}
-              onChange={(e) => setMonth(e.target.value)}
-              className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
+              onChange={(e) => select(selectedEmployeeId, e.target.value)}
+              className="mt-1.5 min-w-0 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
             />
           </div>
         </section>
@@ -219,7 +184,7 @@ export function AttendanceReportPage() {
             <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-500">
               <FileBarChart className="h-5 w-5" aria-hidden="true" />
             </div>
-            <p className="text-base font-medium text-slate-900">Select an employee to view report</p>
+            <p className="text-base font-medium text-slate-900">Select an employee and month to view a report</p>
             <p className="mt-1 text-sm text-slate-500">
               Monthly sessions and total hours will appear here.
             </p>
@@ -364,7 +329,7 @@ export function AttendanceReportPage() {
                                   </span>
                                   <span aria-hidden="true" className="text-slate-400">–</span>
                                   <span className="font-mono text-slate-900 tabular-nums">
-                                    {session.checkOut ? formatTimeInColombo(session.checkOut) : 'Open'}
+                                    {formatCheckout(session)}
                                   </span>
                                   <span aria-hidden="true" className="text-slate-300">·</span>
                                   {session.status === 'open' ? (

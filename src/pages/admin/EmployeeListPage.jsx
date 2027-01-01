@@ -1,3 +1,4 @@
+import { useResource } from '../../hooks/useResource.js';
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Plus, Search } from 'lucide-react';
@@ -25,37 +26,19 @@ export function EmployeeListPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [page, setPage] = useState(1);
-  const [employees, setEmployees] = useState([]);
-  const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0, totalPages: 1 });
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [feedback, setFeedback] = useState('');
   const [confirmState, setConfirmState] = useState(null);
   const [actionLoading, setActionLoading] = useState(false);
   const [tempPasswordInfo, setTempPasswordInfo] = useState(null);
 
-  const loadEmployees = useCallback(async () => {
-    setLoading(true);
-    setError('');
-    try {
-      const data = await listEmployeesRequest({
-        search: searchQuery,
-        status: statusFilter,
-        page,
-        limit: 10,
-      });
-      setEmployees(data.items);
-      setPagination(data.pagination);
-    } catch (err) {
-      setError(getApiErrorMessage(err, 'Could not load employees.'));
-    } finally {
-      setLoading(false);
-    }
-  }, [searchQuery, statusFilter, page]);
-
-  useEffect(() => {
-    loadEmployees();
-  }, [loadEmployees]);
+  const load = useCallback(() => listEmployeesRequest({
+    search: searchQuery, status: statusFilter, page, limit: 10,
+  }), [searchQuery, statusFilter, page]);
+  const list = useResource(JSON.stringify([searchQuery, statusFilter, page]), load);
+  const employees = list.data?.items || [];
+  const pagination = list.data?.pagination;
+  const loading = list.loading;
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -93,7 +76,10 @@ export function EmployeeListPage() {
         });
       }
       setConfirmState(null);
-      await loadEmployees();
+      if (type !== 'reset' && statusFilter !== 'all' && employees.length === 1 && page > 1) {
+        setPage(value => value - 1);
+      }
+      list.retry();
     } catch (err) {
       setError(getApiErrorMessage(err, 'Action could not be completed.'));
       setConfirmState(null);
@@ -145,6 +131,7 @@ export function EmployeeListPage() {
             {STATUS_TABS.map((tab) => (
               <button
                 key={tab.value}
+                  aria-pressed={statusFilter === tab.value}
                 type="button"
                 onClick={() => {
                   setStatusFilter(tab.value);
@@ -164,7 +151,12 @@ export function EmployeeListPage() {
 
         {/* Employee table */}
         <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
-          {loading ? (
+          {list.error ? (
+            <div className="p-4">
+              <FeedbackBanner message={list.error} />
+              <button type="button" onClick={list.retry} className="mt-2 text-blue-700 underline">Retry</button>
+            </div>
+          ) : loading ? (
             <div className="space-y-3 p-6">
               <div className="h-9 w-full animate-pulse rounded bg-slate-100" />
               <div className="h-9 w-full animate-pulse rounded bg-slate-100" />
@@ -190,7 +182,7 @@ export function EmployeeListPage() {
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
+              <table className="employee-table w-full text-left text-sm">
                 <thead className="border-b border-slate-200 bg-slate-50 text-xs font-medium text-slate-600">
                   <tr>
                     <th className="px-5 py-3">ID</th>
@@ -279,7 +271,7 @@ export function EmployeeListPage() {
             </div>
           )}
 
-          {!loading && pagination.total > 0 && (
+          {!loading && pagination?.total > 0 && (
             <div className="flex items-center justify-between border-t border-slate-200 bg-slate-50 px-5 py-3 text-xs text-slate-600">
               <span className="tabular-nums">
                 Showing {employees.length} of {pagination.total} employees · Page {pagination.page} of {pagination.totalPages}

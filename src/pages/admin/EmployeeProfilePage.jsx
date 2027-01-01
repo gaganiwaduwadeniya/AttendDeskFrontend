@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useResource } from '../../hooks/useResource.js';
+import { useCallback, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
   activateEmployeeRequest,
@@ -15,30 +16,20 @@ import { TempPasswordModal } from '../../components/TempPasswordModal.jsx';
 
 export function EmployeeProfilePage() {
   const { id } = useParams();
-  const [employee, setEmployee] = useState(null);
-  const [loading, setLoading] = useState(true);
+  return <EmployeeProfile key={id} id={id} />;
+}
+
+function EmployeeProfile({ id }) {
+  const load = useCallback(() => getEmployeeRequest(id), [id]);
+  const profile = useResource(id, load);
+  const [updated, setEmployee] = useState(null);
+  const employee = updated || profile.data?.employee;
+  const loading = profile.loading;
   const [error, setError] = useState('');
   const [feedback, setFeedback] = useState('');
   const [confirmType, setConfirmType] = useState(null);
   const [actionLoading, setActionLoading] = useState(false);
   const [tempPasswordInfo, setTempPasswordInfo] = useState(null);
-
-  const loadEmployee = useCallback(async () => {
-    setLoading(true);
-    setError('');
-    try {
-      const data = await getEmployeeRequest(id);
-      setEmployee(data.employee);
-    } catch (err) {
-      setError(getApiErrorMessage(err, 'Could not load employee profile.'));
-    } finally {
-      setLoading(false);
-    }
-  }, [id]);
-
-  useEffect(() => {
-    loadEmployee();
-  }, [loadEmployee]);
 
   async function handleConfirm() {
     if (!employee || !confirmType) return;
@@ -91,7 +82,8 @@ export function EmployeeProfilePage() {
       }
     >
       <div className="space-y-6">
-        <FeedbackBanner type="error" message={error} />
+        <FeedbackBanner type="error" message={error || profile.error} />
+        {profile.error && <button type="button" onClick={profile.retry} className="text-blue-700 underline">Retry</button>}
         <FeedbackBanner type="success" message={feedback} />
 
         {loading ? (

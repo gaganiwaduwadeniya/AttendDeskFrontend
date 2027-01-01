@@ -34,3 +34,7 @@ export async function resetEmployeePasswordRequest(id) {
   const response = await apiClient.post(`/employees/${id}/reset-password`);
   return response.data.data;
 }
+
+export async function employeeOptionsRequest() {
+  return (await apiClient.get('/employees/options')).data.data.items;
+}

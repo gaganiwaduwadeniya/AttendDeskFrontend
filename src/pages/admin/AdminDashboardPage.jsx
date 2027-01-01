@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useResource } from '../../hooks/useResource.js';
+import { useCallback, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
@@ -19,7 +20,6 @@ import {
 } from 'recharts';
 import { fetchDashboardSummaryRequest } from '../../api/dashboard.api.js';
 import { fetchReportSummaryRequest } from '../../api/reports.api.js';
-import { getApiErrorMessage } from '../../api/client.js';
 import { AppShell } from '../../components/AppShell.jsx';
 import { FeedbackBanner } from '../../components/FeedbackBanner.jsx';
 import { StatusBadge } from '../../components/StatusBadge.jsx';
@@ -31,48 +31,13 @@ import {
 } from '../../utils/dateTime.js';
 
 export function AdminDashboardPage() {
-  const [summary, setSummary] = useState(null);
-  const [summaryLoading, setSummaryLoading] = useState(true);
   const [month, setMonth] = useState(getCurrentMonthInColombo());
-  const [reportSummary, setReportSummary] = useState(null);
-  const [chartLoading, setChartLoading] = useState(true);
-  const [error, setError] = useState('');
-
-  useEffect(() => {
-    let active = true;
-    async function loadDashboard() {
-      setSummaryLoading(true);
-      try {
-        const data = await fetchDashboardSummaryRequest();
-        if (active) setSummary(data);
-      } catch (err) {
-        if (active) setError(getApiErrorMessage(err, 'Could not load dashboard summary.'));
-      } finally {
-        if (active) setSummaryLoading(false);
-      }
-    }
-    loadDashboard();
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  const loadMonthlySummary = useCallback(async (selectedMonth) => {
-    setChartLoading(true);
-    try {
-      const data = await fetchReportSummaryRequest(selectedMonth);
-      setReportSummary(data);
-    } catch (err) {
-      setError(getApiErrorMessage(err, 'Could not load monthly employee hours.'));
-    } finally {
-      setChartLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    loadMonthlySummary(month);
-  }, [month, loadMonthlySummary]);
-
+  const cardsRequest = useResource('dashboard', fetchDashboardSummaryRequest);
+  const { data: summary, loading: summaryLoading } = cardsRequest;
+  const load = useCallback(() => fetchReportSummaryRequest(month), [month]);
+  const monthly = useResource(month, load);
+  const chartLoading = monthly.loading;
+  const reportSummary = monthly.data?.month === month ? monthly.data : null;
   const chartData = (reportSummary?.items || []).map((item) => ({
     name: item.employeeCode || item.fullName,
     fullName: item.fullName,
@@ -128,7 +93,8 @@ export function AdminDashboardPage() {
       }
     >
       <div className="space-y-6">
-        <FeedbackBanner type="error" message={error} onDismiss={() => setError('')} />
+        {cardsRequest.error && <FeedbackBanner message={cardsRequest.error} />}
+        {cardsRequest.error && <button type="button" onClick={cardsRequest.retry} className="text-blue-700 underline">Retry dashboard</button>}
 
         {/* Summary KPI cards */}
         <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -191,7 +157,12 @@ export function AdminDashboardPage() {
             </div>
           </div>
 
-          {chartLoading ? (
+          {monthly.error ? (
+            <div className="p-4">
+              <FeedbackBanner message={monthly.error} />
+              <button type="button" onClick={monthly.retry} className="mt-2 text-blue-700 underline">Retry summary</button>
+            </div>
+          ) : !month ? <p className="p-4">Choose a month.</p> : chartLoading ? (
             <div className="mt-6 h-64 w-full animate-pulse rounded-lg bg-slate-100" />
           ) : chartData.length === 0 ? (
             <div className="py-12 text-center">

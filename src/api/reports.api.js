@@ -14,15 +14,17 @@ export async function fetchReportSummaryRequest(month) {
   return response.data.data;
 }
 
-export async function exportAttendanceReportRequest({ employeeId, month, format }) {
+export async function exportAttendanceReportRequest({ employeeId, month, format, signal }) {
   const response = await apiClient.get('/reports/attendance/export', {
     params: { employeeId, month, format },
+    signal,
     responseType: 'blob',
   });
 
+  if (signal?.aborted) return;
   const disposition = response.headers['content-disposition'] || '';
   const match = disposition.match(/filename="?([^"]+)"?/i);
-  const fallbackName = `attendance-${month}.${format}`;
+  const fallbackName = `attendance-${employeeId}-${month}.${format}`;
   const filename = match?.[1] || fallbackName;
 
   const blobUrl = URL.createObjectURL(response.data);
