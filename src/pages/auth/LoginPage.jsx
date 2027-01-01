@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { Clock, Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext.jsx';
@@ -7,7 +7,7 @@ import { getHomePathForUser } from '../../utils/dateTime.js';
 import { FeedbackBanner } from '../../components/FeedbackBanner.jsx';
 
 export function LoginPage() {
-  const { user, loading, login } = useAuth();
+  const { user, loading, login, notice } = useAuth();
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -15,8 +15,12 @@ export function LoginPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
+  useEffect(() => {
+    if (Object.keys(fieldErrors).length) document.querySelector('form [aria-invalid="true"]')?.focus();
+  }, [fieldErrors]);
 
-  if (!loading && user) {
+  if (loading) return <p role="status" className="p-6">Checking your session…</p>;
+  if (user) {
     return <Navigate to={getHomePathForUser(user)} replace />;
   }
 
@@ -58,7 +62,7 @@ export function LoginPage() {
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-5" noValidate>
-          <FeedbackBanner type="error" message={error} onDismiss={() => setError('')} />
+          <FeedbackBanner type="error" message={error || notice} onDismiss={error ? () => setError('') : undefined} />
 
           <div>
             <label htmlFor="email" className="block text-sm font-medium text-slate-700">
@@ -66,6 +70,8 @@ export function LoginPage() {
             </label>
             <input
               id="email"
+              aria-invalid={Boolean(fieldErrors.email)}
+              aria-describedby={fieldErrors.email ? 'email-error' : undefined}
               name="email"
               type="email"
               autoComplete="email"
@@ -76,7 +82,7 @@ export function LoginPage() {
               className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
             />
             {fieldErrors.email && (
-              <p className="mt-1 text-xs text-red-700">{fieldErrors.email}</p>
+              <p id="email-error" className="mt-1 text-xs text-red-700">{fieldErrors.email}</p>
             )}
           </div>
 
@@ -87,6 +93,8 @@ export function LoginPage() {
             <div className="relative mt-1.5">
               <input
                 id="password"
+                aria-invalid={Boolean(fieldErrors.password)}
+                aria-describedby={fieldErrors.password ? 'password-error' : undefined}
                 name="password"
                 type={showPassword ? 'text' : 'password'}
                 autoComplete="current-password"
@@ -110,7 +118,7 @@ export function LoginPage() {
               </button>
             </div>
             {fieldErrors.password && (
-              <p className="mt-1 text-xs text-red-700">{fieldErrors.password}</p>
+              <p id="password-error" className="mt-1 text-xs text-red-700">{fieldErrors.password}</p>
             )}
           </div>
 

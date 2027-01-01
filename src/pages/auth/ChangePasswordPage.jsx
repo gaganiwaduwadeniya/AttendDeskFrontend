@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { changePasswordRequest } from '../../api/auth.api.js';
 import { getApiErrorMessage, getApiFieldErrors } from '../../api/client.js';
@@ -17,6 +17,9 @@ export function ChangePasswordPage() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
+  useEffect(() => {
+    if (Object.keys(fieldErrors).length) document.querySelector('form [aria-invalid="true"]')?.focus();
+  }, [fieldErrors]);
 
   const forcedChange = Boolean(user?.mustChangePassword);
 
@@ -59,7 +62,7 @@ export function ChangePasswordPage() {
       <p className="mt-1.5 text-sm text-slate-600">
         {forcedChange
           ? 'You are signed in with a temporary password. Choose a new password to continue.'
-          : 'Use at least 8 characters with at least one letter and one number.'}
+          : 'Use at least 8 characters with a letter and a number. Maximum 72 UTF-8 bytes.'}
       </p>
 
       <form onSubmit={handleSubmit} className="mt-6 space-y-5" noValidate>
@@ -72,6 +75,8 @@ export function ChangePasswordPage() {
           </label>
           <input
             id="currentPassword"
+            aria-invalid={Boolean(fieldErrors.currentPassword)}
+            aria-describedby={fieldErrors.currentPassword ? 'currentPassword-error' : undefined}
             type="password"
             autoComplete="current-password"
             required
@@ -80,7 +85,7 @@ export function ChangePasswordPage() {
             className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
           />
           {fieldErrors.currentPassword && (
-            <p className="mt-1 text-xs text-red-700">{fieldErrors.currentPassword}</p>
+            <p id="currentPassword-error" className="mt-1 text-xs text-red-700">{fieldErrors.currentPassword}</p>
           )}
         </div>
 
@@ -90,6 +95,8 @@ export function ChangePasswordPage() {
           </label>
           <input
             id="newPassword"
+            aria-invalid={Boolean(fieldErrors.newPassword)}
+            aria-describedby={fieldErrors.newPassword ? 'newPassword-error' : undefined}
             type="password"
             autoComplete="new-password"
             required
@@ -98,10 +105,10 @@ export function ChangePasswordPage() {
             className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
           />
           <p className="mt-1 text-xs text-slate-500">
-            Minimum 8 characters, including a letter and a number.
+            Minimum 8 characters, including a letter and a number. Maximum 72 UTF-8 bytes.
           </p>
           {fieldErrors.newPassword && (
-            <p className="mt-1 text-xs text-red-700">{fieldErrors.newPassword}</p>
+            <p id="newPassword-error" className="mt-1 text-xs text-red-700">{fieldErrors.newPassword}</p>
           )}
         </div>
 
@@ -111,6 +118,8 @@ export function ChangePasswordPage() {
           </label>
           <input
             id="confirmPassword"
+            aria-invalid={Boolean(fieldErrors.confirmPassword)}
+            aria-describedby={fieldErrors.confirmPassword ? 'confirmPassword-error' : undefined}
             type="password"
             autoComplete="new-password"
             required
@@ -119,7 +128,7 @@ export function ChangePasswordPage() {
             className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
           />
           {fieldErrors.confirmPassword && (
-            <p className="mt-1 text-xs text-red-700">{fieldErrors.confirmPassword}</p>
+            <p id="confirmPassword-error" className="mt-1 text-xs text-red-700">{fieldErrors.confirmPassword}</p>
           )}
         </div>
 
@@ -135,12 +144,16 @@ export function ChangePasswordPage() {
           <button
             type="button"
             onClick={async () => {
-              await logout();
-              navigate('/login', { replace: true });
+              try {
+                await logout();
+                navigate('/login', { replace: true });
+              } catch {
+                setError('Sign out failed. Please try again.');
+              }
             }}
             className="w-full rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
           >
-            Sign out
+            Sign out everywhere
           </button>
         )}
       </form>
