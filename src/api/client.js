@@ -3,6 +3,7 @@ import axios from 'axios';
 export const apiClient = axios.create({
   baseURL: '/api',
   withCredentials: true,
+  timeout: 20000,
   headers: {
     'X-Requested-With': 'XMLHttpRequest',
   },

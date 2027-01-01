@@ -1,3 +1,4 @@
+import { Modal } from './Modal.jsx';
 import { useState } from 'react';
 import { Check, Copy } from 'lucide-react';
 
@@ -11,38 +12,36 @@ export function TempPasswordModal({
 }) {
   const [copied, setCopied] = useState(false);
 
+  const [copyFailed, setCopyFailed] = useState(false);
+
   if (!open) return null;
 
   async function handleCopy() {
     try {
       await navigator.clipboard.writeText(temporaryPassword);
+      setCopyFailed(false);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      const input = document.getElementById('temp-password-value');
-      if (input) {
-        input.select();
-        document.execCommand('copy');
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2000);
-      }
+      document.getElementById('temp-password-value')?.select();
+      setCopied(false);
+      setCopyFailed(true);
     }
   }
 
   return (
-    <div
+    <Modal
+      onDismiss={onClose}
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4"
-      role="dialog"
-      aria-modal="true"
       aria-labelledby="temp-password-title"
     >
-      <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6">
+      <div className="max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-xl border border-slate-200 bg-white p-6">
         <h2 id="temp-password-title" className="text-lg font-semibold text-slate-900">
           Temporary password generated
         </h2>
         <p className="mt-2 text-sm leading-relaxed text-slate-600">
           Share this password securely with <span className="font-medium text-slate-900">{employeeName}</span>
-          {employeeEmail ? ` (${employeeEmail})` : ''}. It is shown only once and must be changed on first login.
+          {employeeEmail ? ` (${employeeEmail})` : ''}. It is shown once, expires in 24 hours and must be changed on first login.
         </p>
 
         {emailStatus && (
@@ -54,19 +53,19 @@ export function TempPasswordModal({
             }`}
           >
             {emailStatus.sent
-              ? 'Email sent to the employee.'
+              ? 'A one-use setup link was emailed. Completing either method cancels the other.'
               : `Email was not sent. ${emailStatus.reason || 'Share this password manually.'}`}
           </p>
         )}
 
-        <div className="mt-5 flex items-center gap-2">
+        <div className="mt-5 flex flex-col items-stretch gap-2 sm:flex-row sm:items-center">
           <input
             id="temp-password-value"
             type="text"
             readOnly
             value={temporaryPassword}
             aria-label="Temporary password"
-            className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 font-mono text-sm font-medium text-slate-900 tabular-nums focus:border-blue-600 focus:outline-none"
+            className="min-w-0 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 font-mono text-sm font-medium text-slate-900 tabular-nums focus:border-blue-600 focus:outline-none"
           />
           <button
             type="button"
@@ -87,6 +86,7 @@ export function TempPasswordModal({
           </button>
         </div>
 
+        {copyFailed && <p role="alert" className="mt-2 text-sm text-amber-800">Select and copy the password manually.</p>}
         <div className="mt-6 flex justify-end">
           <button
             type="button"
@@ -97,6 +97,6 @@ export function TempPasswordModal({
           </button>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }

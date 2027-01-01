@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { Modal } from './Modal.jsx';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ShieldAlert } from 'lucide-react';
 import { changePasswordRequest } from '../api/auth.api.js';
@@ -15,6 +16,9 @@ export function ForcePasswordChangeModal({ open, onSuccess }) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
+  useEffect(() => {
+    if (Object.keys(fieldErrors).length) document.querySelector('form [aria-invalid="true"]')?.focus();
+  }, [fieldErrors]);
 
   if (!open) return null;
 
@@ -47,18 +51,20 @@ export function ForcePasswordChangeModal({ open, onSuccess }) {
   }
 
   async function handleSignOut() {
-    await logout();
-    navigate('/login', { replace: true });
+    try {
+      await logout();
+      navigate('/login', { replace: true });
+    } catch {
+      setError('Sign out failed. Please try again.');
+    }
   }
 
   return (
-    <div
+    <Modal
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-[2px]"
-      role="dialog"
-      aria-modal="true"
       aria-labelledby="force-password-title"
     >
-      <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-xl sm:p-8">
+      <div className="max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-xl border border-slate-200 bg-white p-6 shadow-xl sm:p-8">
         <div className="flex items-start gap-3">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-amber-700">
             <ShieldAlert className="h-5 w-5" aria-hidden="true" />
@@ -85,16 +91,18 @@ export function ForcePasswordChangeModal({ open, onSuccess }) {
             </label>
             <input
               id="modal-currentPassword"
+              aria-invalid={Boolean(fieldErrors.currentPassword)}
+              aria-describedby={fieldErrors.currentPassword ? 'modal-currentPassword-error' : undefined}
               type="password"
               autoComplete="current-password"
               required
-              autoFocus
+              data-initial-focus
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
               className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
             />
             {fieldErrors.currentPassword && (
-              <p className="mt-1 text-xs text-red-700">{fieldErrors.currentPassword}</p>
+              <p id="modal-currentPassword-error" className="mt-1 text-xs text-red-700">{fieldErrors.currentPassword}</p>
             )}
           </div>
 
@@ -107,6 +115,8 @@ export function ForcePasswordChangeModal({ open, onSuccess }) {
             </label>
             <input
               id="modal-newPassword"
+              aria-invalid={Boolean(fieldErrors.newPassword)}
+              aria-describedby={fieldErrors.newPassword ? 'modal-newPassword-error' : undefined}
               type="password"
               autoComplete="new-password"
               required
@@ -115,10 +125,10 @@ export function ForcePasswordChangeModal({ open, onSuccess }) {
               className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
             />
             <p className="mt-1 text-xs text-slate-500">
-              Minimum 8 characters, including a letter and a number.
+              Minimum 8 characters, including a letter and a number. Maximum 72 UTF-8 bytes.
             </p>
             {fieldErrors.newPassword && (
-              <p className="mt-1 text-xs text-red-700">{fieldErrors.newPassword}</p>
+              <p id="modal-newPassword-error" className="mt-1 text-xs text-red-700">{fieldErrors.newPassword}</p>
             )}
           </div>
 
@@ -131,6 +141,8 @@ export function ForcePasswordChangeModal({ open, onSuccess }) {
             </label>
             <input
               id="modal-confirmPassword"
+              aria-invalid={Boolean(fieldErrors.confirmPassword)}
+              aria-describedby={fieldErrors.confirmPassword ? 'modal-confirmPassword-error' : undefined}
               type="password"
               autoComplete="new-password"
               required
@@ -139,7 +151,7 @@ export function ForcePasswordChangeModal({ open, onSuccess }) {
               className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
             />
             {fieldErrors.confirmPassword && (
-              <p className="mt-1 text-xs text-red-700">{fieldErrors.confirmPassword}</p>
+              <p id="modal-confirmPassword-error" className="mt-1 text-xs text-red-700">{fieldErrors.confirmPassword}</p>
             )}
           </div>
 
@@ -158,11 +170,11 @@ export function ForcePasswordChangeModal({ open, onSuccess }) {
               disabled={submitting}
               className="w-full rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              Sign out
+              Sign out everywhere
             </button>
           </div>
         </form>
       </div>
-    </div>
+    </Modal>
   );
 }
