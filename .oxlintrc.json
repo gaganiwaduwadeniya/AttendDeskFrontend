@@ -1,0 +1,5 @@
+{
+  "env": { "browser": true },
+  "plugins": ["eslint", "react"],
+  "rules": { "no-undef": "error", "no-unused-vars": "error", "react/jsx-no-undef": "error" }
+}
