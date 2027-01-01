@@ -25,10 +25,15 @@ export function EmployeeFormPage() {
   const navigate = useNavigate();
 
   const [form, setForm] = useState(INITIAL_FORM);
+  const [loadedId, setLoadedId] = useState(null);
+  const [attempt, setAttempt] = useState(0);
   const [loading, setLoading] = useState(isEditing);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
+  useEffect(() => {
+    if (Object.keys(fieldErrors).length) document.querySelector('form [aria-invalid="true"]')?.focus();
+  }, [fieldErrors]);
   const [tempPasswordInfo, setTempPasswordInfo] = useState(null);
 
   useEffect(() => {
@@ -41,6 +46,7 @@ export function EmployeeFormPage() {
       try {
         const data = await getEmployeeRequest(id);
         if (!active) return;
+        setLoadedId(id);
         setForm({
           fullName: data.employee.fullName || '',
           email: data.employee.email || '',
@@ -64,7 +70,7 @@ export function EmployeeFormPage() {
     return () => {
       active = false;
     };
-  }, [id, isEditing]);
+  }, [id, isEditing, attempt]);
 
   function handleChange(event) {
     const { name, value } = event.target;
@@ -73,6 +79,7 @@ export function EmployeeFormPage() {
 
   async function handleSubmit(event) {
     event.preventDefault();
+    if (isEditing && loadedId !== id) return;
     setError('');
     setFieldErrors({});
     setSubmitting(true);
@@ -113,7 +120,7 @@ export function EmployeeFormPage() {
       title={isEditing ? 'Edit Employee' : 'Add Employee'}
       subtitle={
         isEditing
-          ? 'Update profile details. Roles, passwords, and active status are managed separately.'
+          ? 'Changing the work email signs the employee out. If setup is pending, reset their password after saving.'
           : 'A random temporary password will be generated once and shown after creation.'
       }
     >
@@ -124,9 +131,15 @@ export function EmployeeFormPage() {
             <div className="h-10 w-full animate-pulse rounded bg-slate-100" />
             <div className="h-10 w-full animate-pulse rounded bg-slate-100" />
           </div>
+        ) : isEditing && loadedId !== id ? (
+          <div>
+            <FeedbackBanner message={error} />
+            <button type="button" onClick={() => setAttempt(value => value + 1)} className="mt-2 text-blue-700 underline">Retry</button>
+          </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-5" noValidate>
             <FeedbackBanner type="error" message={error} />
+            <p className="text-sm text-slate-600">All fields are required unless marked optional.</p>
 
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
               <div className="sm:col-span-2">
@@ -135,6 +148,8 @@ export function EmployeeFormPage() {
                 </label>
                 <input
                   id="fullName"
+                  aria-invalid={Boolean(fieldErrors.fullName)}
+                  aria-describedby={fieldErrors.fullName ? 'fullName-error' : undefined}
                   name="fullName"
                   type="text"
                   required
@@ -144,7 +159,7 @@ export function EmployeeFormPage() {
                   className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
                 />
                 {fieldErrors.fullName && (
-                  <p className="mt-1 text-xs text-red-700">{fieldErrors.fullName}</p>
+                  <p id="fullName-error" className="mt-1 text-xs text-red-700">{fieldErrors.fullName}</p>
                 )}
               </div>
 
@@ -154,6 +169,8 @@ export function EmployeeFormPage() {
                 </label>
                 <input
                   id="email"
+                  aria-invalid={Boolean(fieldErrors.email)}
+                  aria-describedby={fieldErrors.email ? 'email-error' : undefined}
                   name="email"
                   type="email"
                   required
@@ -163,16 +180,18 @@ export function EmployeeFormPage() {
                   className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
                 />
                 {fieldErrors.email && (
-                  <p className="mt-1 text-xs text-red-700">{fieldErrors.email}</p>
+                  <p id="email-error" className="mt-1 text-xs text-red-700">{fieldErrors.email}</p>
                 )}
               </div>
 
               <div>
                 <label htmlFor="phone" className="block text-sm font-medium text-slate-700">
-                  Phone number
+                  Phone number (optional)
                 </label>
                 <input
                   id="phone"
+                  aria-invalid={Boolean(fieldErrors.phone)}
+                  aria-describedby={fieldErrors.phone ? 'phone-error' : undefined}
                   name="phone"
                   type="tel"
                   value={form.phone}
@@ -181,7 +200,7 @@ export function EmployeeFormPage() {
                   className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
                 />
                 {fieldErrors.phone && (
-                  <p className="mt-1 text-xs text-red-700">{fieldErrors.phone}</p>
+                  <p id="phone-error" className="mt-1 text-xs text-red-700">{fieldErrors.phone}</p>
                 )}
               </div>
 
@@ -191,6 +210,8 @@ export function EmployeeFormPage() {
                 </label>
                 <input
                   id="department"
+                  aria-invalid={Boolean(fieldErrors.department)}
+                  aria-describedby={fieldErrors.department ? 'department-error' : undefined}
                   name="department"
                   type="text"
                   required
@@ -200,7 +221,7 @@ export function EmployeeFormPage() {
                   className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
                 />
                 {fieldErrors.department && (
-                  <p className="mt-1 text-xs text-red-700">{fieldErrors.department}</p>
+                  <p id="department-error" className="mt-1 text-xs text-red-700">{fieldErrors.department}</p>
                 )}
               </div>
 
@@ -210,6 +231,8 @@ export function EmployeeFormPage() {
                 </label>
                 <input
                   id="designation"
+                  aria-invalid={Boolean(fieldErrors.designation)}
+                  aria-describedby={fieldErrors.designation ? 'designation-error' : undefined}
                   name="designation"
                   type="text"
                   required
@@ -219,7 +242,7 @@ export function EmployeeFormPage() {
                   className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
                 />
                 {fieldErrors.designation && (
-                  <p className="mt-1 text-xs text-red-700">{fieldErrors.designation}</p>
+                  <p id="designation-error" className="mt-1 text-xs text-red-700">{fieldErrors.designation}</p>
                 )}
               </div>
 
@@ -229,6 +252,8 @@ export function EmployeeFormPage() {
                 </label>
                 <input
                   id="hourlyRate"
+                  aria-invalid={Boolean(fieldErrors.hourlyRate)}
+                  aria-describedby={fieldErrors.hourlyRate ? 'hourlyRate-error' : undefined}
                   name="hourlyRate"
                   type="number"
                   min="0"
@@ -242,7 +267,7 @@ export function EmployeeFormPage() {
                   Visible only to admins. Used to estimate gross pay in monthly reports.
                 </p>
                 {fieldErrors.hourlyRate && (
-                  <p className="mt-1 text-xs text-red-700">{fieldErrors.hourlyRate}</p>
+                  <p id="hourlyRate-error" className="mt-1 text-xs text-red-700">{fieldErrors.hourlyRate}</p>
                 )}
               </div>
             </div>
