@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { Modal } from './Modal.jsx';
+import { useEffect, useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import {
   CalendarDays,
@@ -28,7 +29,15 @@ export function AppShell({ title, subtitle, actions, children }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [logoutError, setLogoutError] = useState('');
   const [signingOut, setSigningOut] = useState(false);
+
+  useEffect(() => {
+    const wide = window.matchMedia('(min-width: 64rem)');
+    const close = () => { if (wide.matches) setSidebarOpen(false); };
+    wide.addEventListener('change', close);
+    return () => wide.removeEventListener('change', close);
+  }, []);
 
   const navLinks = user?.role === 'admin' ? ADMIN_LINKS : EMPLOYEE_LINKS;
   const initials = (user?.fullName || 'U')
@@ -43,13 +52,15 @@ export function AppShell({ title, subtitle, actions, children }) {
     try {
       await logout();
       navigate('/login', { replace: true });
+    } catch {
+      setLogoutError('Sign out failed. Please try again.');
     } finally {
       setSigningOut(false);
     }
   }
 
   const sidebarContent = (
-    <div className="flex h-full flex-col bg-white">
+    <div className="flex h-full flex-col overflow-y-auto bg-white">
       <div className="flex h-16 items-center justify-between border-b border-slate-200 px-5">
         <div className="flex items-center gap-2.5">
           <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-700 text-white shadow-xs">
@@ -70,7 +81,7 @@ export function AppShell({ title, subtitle, actions, children }) {
       </div>
 
       <nav className="flex-1 overflow-y-auto px-3 py-4" aria-label="Primary navigation">
-        <p className="mb-2 px-3 text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
+        <p className="mb-2 px-3 text-[11px] font-semibold tracking-wider text-slate-600 uppercase">
           Menu
         </p>
         <div className="space-y-1">
@@ -98,7 +109,7 @@ export function AppShell({ title, subtitle, actions, children }) {
 
         <div className="my-5 border-t border-slate-200" />
 
-        <p className="mb-2 px-3 text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
+        <p className="mb-2 px-3 text-[11px] font-semibold tracking-wider text-slate-600 uppercase">
           Account
         </p>
         <NavLink
@@ -129,6 +140,7 @@ export function AppShell({ title, subtitle, actions, children }) {
             </p>
           </div>
         </div>
+        {logoutError && <p role="alert" className="mb-2 text-sm text-red-700">{logoutError}</p>}
         <button
           type="button"
           onClick={handleLogout}
@@ -136,7 +148,7 @@ export function AppShell({ title, subtitle, actions, children }) {
           className="flex w-full items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-60 whitespace-nowrap"
         >
           <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>{signingOut ? 'Signing out...' : 'Sign out'}</span>
+          <span>{signingOut ? 'Signing out...' : 'Sign out everywhere'}</span>
         </button>
       </div>
     </div>
@@ -151,7 +163,7 @@ export function AppShell({ title, subtitle, actions, children }) {
 
       {/* Mobile drawer */}
       {sidebarOpen && (
-        <div className="fixed inset-0 z-40 flex lg:hidden" role="dialog" aria-modal="true">
+        <Modal className="fixed inset-0 z-40 flex lg:hidden" aria-label="Navigation menu" onDismiss={() => setSidebarOpen(false)}>
           <div
             className="fixed inset-0 bg-slate-900/40 backdrop-blur-[1px]"
             onClick={() => setSidebarOpen(false)}
@@ -160,7 +172,7 @@ export function AppShell({ title, subtitle, actions, children }) {
           <aside className="relative z-10 h-full w-64 max-w-[82vw] border-r border-slate-200 shadow-xl">
             {sidebarContent}
           </aside>
-        </div>
+        </Modal>
       )}
 
       <div className="flex min-w-0 flex-1 flex-col">

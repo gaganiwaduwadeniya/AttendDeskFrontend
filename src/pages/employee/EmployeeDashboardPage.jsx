@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useResource } from '../../hooks/useResource.js';
+import { useEffect, useState } from 'react';
 import { CalendarClock, Clock, History, LogIn, LogOut } from 'lucide-react';
 import {
   checkInRequest,
@@ -16,55 +17,37 @@ import {
   formatDateTimeInColombo,
   formatTimeInColombo,
   formatWorkDate,
+  workDateInAppZone,
 } from '../../utils/dateTime.js';
 
 export function EmployeeDashboardPage() {
   const { user } = useAuth();
   const mustChangePassword = Boolean(user?.mustChangePassword);
-  const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [today, setToday] = useState(() => workDateInAppZone());
+  const { data, error: refreshError, loading, retry } = useResource(
+    mustChangePassword ? null : today, fetchTodayAttendanceRequest
+  );
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [feedback, setFeedback] = useState('');
   const [clockLabel, setClockLabel] = useState('');
 
-  const loadToday = useCallback(async () => {
-    setError('');
-    try {
-      const result = await fetchTodayAttendanceRequest();
-      setData(result);
-    } catch (err) {
-      setError(getApiErrorMessage(err, 'Could not load today’s attendance.'));
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
   useEffect(() => {
-    if (mustChangePassword) {
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
-    loadToday();
-  }, [loadToday, mustChangePassword]);
-
-  useEffect(() => {
+    const clock = new Intl.DateTimeFormat('en-LK', {
+      timeZone: APP_TIMEZONE, hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true,
+    });
     function updateClock() {
-      setClockLabel(
-        new Intl.DateTimeFormat('en-LK', {
-          timeZone: APP_TIMEZONE,
-          hour: '2-digit',
-          minute: '2-digit',
-          second: '2-digit',
-          hour12: true,
-        }).format(new Date())
-      );
+      setClockLabel(clock.format(new Date()));
+      setToday(workDateInAppZone());
     }
     updateClock();
     const timer = setInterval(updateClock, 1000);
-    return () => clearInterval(timer);
-  }, []);
+    window.addEventListener('focus', retry);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('focus', retry);
+    };
+  }, [retry]);
 
   async function handleToggleAttendance() {
     if (!data) return;
@@ -80,11 +63,12 @@ export function EmployeeDashboardPage() {
         await checkInRequest();
         setFeedback('Checked in successfully.');
       }
-      await loadToday();
     } catch (err) {
-      setError(getApiErrorMessage(err, 'Unable to update attendance.'));
-      await loadToday();
+      setError(err.response && err.response.status < 500
+        ? getApiErrorMessage(err)
+        : 'We could not confirm this punch. Check your refreshed sessions before trying again.');
     } finally {
+      retry();
       setSubmitting(false);
     }
   }
@@ -101,6 +85,13 @@ export function EmployeeDashboardPage() {
       <div className="space-y-6">
         <FeedbackBanner type="error" message={error} onDismiss={() => setError('')} />
         <FeedbackBanner type="success" message={feedback} onDismiss={() => setFeedback('')} />
+
+        {refreshError && (
+          <div>
+            <FeedbackBanner message={refreshError} />
+            <button className="mt-2 text-blue-700 underline" type="button" onClick={retry}>Retry attendance refresh</button>
+          </div>
+        )}
 
         {mustChangePassword ? (
           <div className="rounded-xl border border-slate-200 bg-white p-8 text-center">
@@ -240,7 +231,9 @@ export function EmployeeDashboardPage() {
                   </div>
                   <p className="text-sm font-medium text-slate-900">No sessions recorded today</p>
                   <p className="mt-1 text-sm text-slate-500">
-                    Click Check In above to start your first session for {formatWorkDate(data.workDate)}.
+                    {data.isCheckedIn
+                      ? 'Your active session started on an earlier date. Check out above when you finish.'
+                      : 'Click Check In above to start your first session for ' + formatWorkDate(data.workDate) + '.'}
                   </p>
                 </div>
               ) : (
