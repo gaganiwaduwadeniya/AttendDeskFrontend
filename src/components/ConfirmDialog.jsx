@@ -1,3 +1,4 @@
+import { Modal } from './Modal.jsx';
 export function ConfirmDialog({
   open,
   title,
@@ -17,18 +18,17 @@ export function ConfirmDialog({
       : 'bg-blue-700 hover:bg-blue-800 text-white';
 
   return (
-    <div
+    <Modal
+      onDismiss={loading ? undefined : onCancel}
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4"
-      role="dialog"
-      aria-modal="true"
       aria-labelledby="confirm-dialog-title"
     >
-      <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6">
+      <div className="max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-xl border border-slate-200 bg-white p-6">
         <h2 id="confirm-dialog-title" className="text-lg font-semibold text-slate-900">
           {title}
         </h2>
         <p className="mt-2 text-sm leading-relaxed text-slate-600">{description}</p>
-        <div className="mt-6 flex items-center justify-end gap-3">
+        <div className="mt-6 flex flex-wrap items-center justify-end gap-3">
           <button
             type="button"
             onClick={onCancel}
@@ -47,6 +47,6 @@ export function ConfirmDialog({
           </button>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }

@@ -22,3 +22,31 @@
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
+
+/* Preserve long addresses and keep mobile actions beside the employee identity. */
+main, [role="dialog"] {
+  overflow-wrap: anywhere;
+}
+
+:focus-visible {
+  outline: 2px solid #1d4ed8;
+  outline-offset: 3px;
+}
+
+@media (max-width: 47.99rem) {
+  .employee-table, .employee-table tbody, .employee-table tr, .employee-table td {
+    display: block;
+    width: 100%;
+  }
+  .employee-table thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .employee-table tr { padding: 0.875rem 1rem; }
+  .employee-table td { padding: 0.2rem 0; white-space: normal; text-align: left; }
+  .employee-table td:last-child > div { display: flex; flex-wrap: wrap; }
+  .employee-table td:last-child :is(a, button) { padding: 0.7rem 0.45rem; }
+}

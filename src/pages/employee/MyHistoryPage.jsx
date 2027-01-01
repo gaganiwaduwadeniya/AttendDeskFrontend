@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useResource } from '../../hooks/useResource.js';
+import { useCallback, useState } from 'react';
 import { CalendarDays } from 'lucide-react';
 import { fetchAttendanceHistoryRequest } from '../../api/attendance.api.js';
-import { getApiErrorMessage } from '../../api/client.js';
 import { AppShell } from '../../components/AppShell.jsx';
 import { FeedbackBanner } from '../../components/FeedbackBanner.jsx';
 import { StatusBadge } from '../../components/StatusBadge.jsx';
@@ -9,32 +9,15 @@ import {
   APP_TIMEZONE,
   formatMonthLabel,
   formatTimeInColombo,
+  formatCheckout,
   formatWorkDate,
   getCurrentMonthInColombo,
 } from '../../utils/dateTime.js';
 
 export function MyHistoryPage() {
   const [month, setMonth] = useState(getCurrentMonthInColombo());
-  const [history, setHistory] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-
-  const loadHistory = useCallback(async (selectedMonth) => {
-    setLoading(true);
-    setError('');
-    try {
-      const result = await fetchAttendanceHistoryRequest(selectedMonth);
-      setHistory(result);
-    } catch (err) {
-      setError(getApiErrorMessage(err, 'Could not load attendance history.'));
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    loadHistory(month);
-  }, [month, loadHistory]);
+  const load = useCallback(() => fetchAttendanceHistoryRequest(month), [month]);
+  const { data: history, loading, error, retry } = useResource(month, load);
 
   return (
     <AppShell
@@ -74,7 +57,9 @@ export function MyHistoryPage() {
           )}
         </div>
 
-        <FeedbackBanner type="error" message={error} onDismiss={() => setError('')} />
+        <FeedbackBanner message={error} />
+        {error && <button type="button" onClick={retry} className="text-blue-700 underline">Retry</button>}
+        {!month && <p>Choose a month.</p>}
 
         {loading ? (
           <div className="rounded-xl border border-slate-200 bg-white p-6 space-y-3">
@@ -119,7 +104,7 @@ export function MyHistoryPage() {
                               </span>
                               <span aria-hidden="true" className="text-slate-400">–</span>
                               <span className="font-mono tabular-nums text-slate-900">
-                                {session.checkOut ? formatTimeInColombo(session.checkOut) : 'Open'}
+                                {formatCheckout(session)}
                               </span>
                               <span aria-hidden="true" className="text-slate-300">·</span>
                               {session.status === 'open' ? (

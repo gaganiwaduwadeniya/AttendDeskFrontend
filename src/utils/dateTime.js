@@ -80,3 +80,16 @@ export function getHomePathForUser(user) {
   if (user.mustChangePassword) return '/change-password';
   return '/admin/dashboard';
 }
+
+export function workDateInAppZone(date = new Date()) {
+  return new Intl.DateTimeFormat('sv-SE', {
+    timeZone: APP_TIMEZONE, year: 'numeric', month: '2-digit', day: '2-digit',
+  }).format(date);
+}
+
+export function formatCheckout(session) {
+  if (!session.checkOut) return 'Open';
+  return workDateInAppZone(new Date(session.checkOut)) === session.workDate
+    ? formatTimeInColombo(session.checkOut)
+    : formatDateTimeInColombo(session.checkOut);
+}
